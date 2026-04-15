@@ -16,29 +16,36 @@ macOS 內建 `⌘⌥⇧V`（貼上並符合樣式）只剝 HTML/RTF，對 Markdo
 
 只需要 Xcode Command Line Tools（`xcode-select --install`），不需要完整 Xcode.app。
 
+第一次使用前先建一張自簽 code-signing cert（一次就好）：
+
 ```bash
-./build.sh        # SPM build → 打包 .app → ad-hoc codesign
+./setup-cert.sh
+```
+
+之後：
+
+```bash
+./build.sh        # SPM build → 打包 .app → 用自簽 cert codesign
 ./install.sh      # 把 build/Plainly.app 複製到 /Applications/ 並重啟
 ./uninstall.sh    # 從 /Applications/ 移除 + 清 TCC 權限
-./dev-reset.sh    # 開發快捷：build + 清 TCC + 重啟 SystemUIServer + 重開
+./dev-reset.sh    # 開發快捷：build + 重啟 SystemUIServer + 重開
 ```
+
+為什麼要自簽 cert：macOS 的 TCC（權限資料庫）把授權綁在簽章 identity 上。Ad-hoc 簽章（`codesign -s -`）沒有穩定 identity，TCC 會改用 cdhash，每次 rebuild cdhash 變就失效。自簽 cert 提供穩定 identity，TCC 授權可以跨 rebuild 保留。
 
 ## 使用方式
 
 1. 啟動 Plainly（選單列會出現 📄 圖示，未授權時為 ⚠️）
 2. 首次啟動會跳視窗引導到「系統設定 → 隱私權與安全性 → 輔助使用」勾選 Plainly
 3. 複製任何內容（富文本、HTML、Markdown）
-4. 按 `⇧⌘V` — 第一次會跳「允許 Plainly 控制 System Events」的 Automation 提示，按允許
-5. 貼出純文字；原剪貼簿自動還原，之後的 `⌘V` 照原格式
+4. 按 `⇧⌘V` → 貼出純文字
+5. 原剪貼簿自動還原，之後的 `⌘V` 照原格式
 
 ## 權限
 
-Plainly 需要兩個 macOS 權限，用途不同：
+只需要一個：**隱私權與安全性 → 輔助使用**。
 
-- **隱私權與安全性 → 輔助使用** — Plainly 自己要通過 `AXIsProcessTrusted` 檢查才能註冊全域熱鍵、發送模擬按鍵。
-- **隱私權與安全性 → 自動化 → Plainly → System Events** — Plainly 的 `⌘V` 模擬是透過 AppleScript 委託給 Apple 內建的 System Events.app 幫忙送（原因：ad-hoc 簽章的 app 自己用 `CGEvent.post` 在 macOS 14/15 會被前景 app 靜默忽略）。這算「一個 app 控制另一個 app」，所以受自動化權限管制。
-
-兩個都要給才會動。首次啟動跳「輔助使用」引導，按下 `⇧⌘V` 時跳「自動化」提示。
+macOS 規定任何 app 送模擬按鍵都要這個權限。Plainly 用 `CGEvent.post` 送 `⌘V`，所以必須開啟。
 
 ## 架構
 
@@ -54,7 +61,7 @@ PastePipeline       流程控管
     │    └─ MarkdownConverter           swift-markdown AST walker → 純文字（dedent 後）
     ├─ NSPasteboard.setString()         寫入純文字
     ├─ waitForNoModifiers()             輪詢等使用者放開修飾鍵，避免 ⇧⌘V 卡在 ⇧ 變成 ⇧⌘V
-    ├─ KeySimulator.pressCmdV()         透過 NSAppleScript 委託 System Events 送 ⌘V
+    ├─ KeySimulator.pressCmdV()         CGEvent.post 送 ⌘V（annotated session tap）
     └─ ClipboardSnapshot.restore()      200ms 後還原，若 changeCount 不符就放棄（使用者又複製了）
 ```
 
@@ -80,7 +87,7 @@ Tests/PlainlyTests/
 └── MarkdownConverterTests.swift
 
 Resources/
-├── Info.plist                              LSUIElement, NSAppleEventsUsageDescription
+├── Info.plist                              LSUIElement, CFBundle* metadata
 └── Plainly.entitlements                    Accessibility
 ```
 
@@ -105,22 +112,6 @@ Resources/
 暫存 → 寫純文字 → 模擬 ⌘V → 200ms 後還原。如果這 200ms 內使用者又複製了新東西，我們不該覆蓋他的新剪貼簿。`restore()` 會檢查 `changeCount` 是否還是我們寫入後的值，不符就放棄還原。
 
 ## 開發陷阱
-
-### Ad-hoc 簽章 + TCC
-
-`codesign -s -` 簽出來的 app 每次 rebuild 都會產生新的 cdhash。macOS 的 TCC 權限資料庫是綁 cdhash 的，所以每次 rebuild 後：
-
-- 輔助使用的勾選仍在但失效，⌘V 模擬會失敗
-- Automation 提示會再跳一次
-
-**解法**：跑 `./dev-reset.sh`，會自動：
-1. `./build.sh`
-2. `tccutil reset Accessibility com.anson.Plainly`
-3. `tccutil reset AppleEvents com.anson.Plainly`
-4. `killall SystemUIServer`（見下）
-5. `open build/Plainly.app`
-
-然後到系統設定重新授權，按 `⇧⌘V` 時同意 Automation 提示。
 
 ### Sequoia SystemUIServer cache
 
