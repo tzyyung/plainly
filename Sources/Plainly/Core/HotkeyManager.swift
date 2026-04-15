@@ -5,21 +5,51 @@ final class HotkeyManager {
     private var hotKeyRef: EventHotKeyRef?
     private var eventHandler: EventHandlerRef?
     private var handler: (() -> Void)?
+    private(set) var currentBinding: HotkeyBinding?
 
-    // kVK_ANSI_V = 9
-    private static let vKeyCode: UInt32 = UInt32(kVK_ANSI_V)
-    // cmdKey | shiftKey from Carbon/Events.h
-    private static let modifiers: UInt32 = UInt32(cmdKey | shiftKey)
     private static let signature: OSType = 0x504c_4e4c  // 'PLNL'
 
-    func register(handler: @escaping () -> Void) {
+    /// (Re)register the global hotkey. Safe to call repeatedly — any prior
+    /// registration is unregistered first so rebinding works from the UI.
+    func register(binding: HotkeyBinding, handler: @escaping () -> Void) {
+        unregister()
         self.handler = handler
+        self.currentBinding = binding
 
+        if eventHandler == nil {
+            installEventHandler()
+        }
+
+        let hotKeyID = EventHotKeyID(signature: Self.signature, id: 1)
+        let status = RegisterEventHotKey(
+            binding.keyCode,
+            binding.carbonModifiers,
+            hotKeyID,
+            GetApplicationEventTarget(),
+            0,
+            &hotKeyRef
+        )
+
+        if status != noErr {
+            NSLog("Plainly: RegisterEventHotKey failed with status \(status) " +
+                  "for \(binding.displayString)")
+        } else {
+            NSLog("Plainly: registered hotkey \(binding.displayString)")
+        }
+    }
+
+    func unregister() {
+        if let hotKeyRef {
+            UnregisterEventHotKey(hotKeyRef)
+        }
+        hotKeyRef = nil
+    }
+
+    private func installEventHandler() {
         var eventType = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard),
             eventKind: UInt32(kEventHotKeyPressed)
         )
-
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
 
         InstallEventHandler(
@@ -50,24 +80,10 @@ final class HotkeyManager {
             selfPtr,
             &eventHandler
         )
-
-        let hotKeyID = EventHotKeyID(signature: Self.signature, id: 1)
-        let status = RegisterEventHotKey(
-            Self.vKeyCode,
-            Self.modifiers,
-            hotKeyID,
-            GetApplicationEventTarget(),
-            0,
-            &hotKeyRef
-        )
-
-        if status != noErr {
-            NSLog("Plainly: RegisterEventHotKey failed with status \(status)")
-        }
     }
 
     deinit {
-        if let hotKeyRef { UnregisterEventHotKey(hotKeyRef) }
+        unregister()
         if let eventHandler { RemoveEventHandler(eventHandler) }
     }
 }

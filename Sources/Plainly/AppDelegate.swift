@@ -3,6 +3,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private let hotkey = HotkeyManager()
+    private var recorderWindow: HotkeyRecorderWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupStatusItem()
@@ -39,11 +40,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let menu = statusItem?.menu else { return }
         menu.removeAllItems()
 
+        let hotkeyDisplay = hotkey.currentBinding?.displayString ?? "未設定"
         menu.addItem(
-            withTitle: "Plainly — 貼為純文字（⇧⌘V）",
+            withTitle: "Plainly — 貼為純文字（\(hotkeyDisplay)）",
             action: nil,
             keyEquivalent: ""
         )
+        menu.addItem(.separator())
+
+        let recorderItem = NSMenuItem(
+            title: "變更熱鍵…",
+            action: #selector(openHotkeyRecorder),
+            keyEquivalent: ""
+        )
+        recorderItem.target = self
+        menu.addItem(recorderItem)
+
         menu.addItem(.separator())
 
         let accTitle = "輔助使用權限：" + (hasAccessibility() ? "✅ 已授權" : "⚠️ 未授權")
@@ -82,9 +94,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - Hotkey
 
     private func setupHotkey() {
-        hotkey.register { [weak self] in
+        let binding = HotkeyBinding.load()
+        hotkey.register(binding: binding) { [weak self] in
             self?.handleHotkey()
         }
+    }
+
+    @objc private func openHotkeyRecorder() {
+        let current = hotkey.currentBinding ?? .default
+        let window = HotkeyRecorderWindow(current: current) { [weak self] binding in
+            guard let self else { return }
+            if let binding {
+                binding.save()
+                self.hotkey.register(binding: binding) { [weak self] in
+                    self?.handleHotkey()
+                }
+                self.rebuildMenu()
+            }
+            self.recorderWindow = nil
+        }
+        recorderWindow = window
+        window.show()
     }
 
     private func handleHotkey() {
