@@ -10,14 +10,7 @@ macOS 選單列小工具。按 `⇧⌘V` 把剪貼簿貼為純文字，**原始�
 
 ## 為什麼
 
-現有工具都只解決部分問題：
-
-- macOS 內建 `⌘⌥⇧V`（貼上並符合樣式）— 剝 HTML/RTF，但不處理 Markdown 語法
-- [Plain Pasta](https://github.com/hisaac/PlainPasta) — 已停更，會自動改寫剪貼簿，拿不回原始格式
-- [Maccy](https://github.com/p0deje/Maccy) — 剪貼簿管理器，不處理 Markdown
-- [Pure Paste](https://sindresorhus.com/pure-paste) — 閉源
-
-Plainly 把三種情境包在一起，開源 MIT、保留原始剪貼簿、零設定。
+macOS 內建 `⌘⌥⇧V`（貼上並符合樣式）只剝 HTML/RTF，對 Markdown 原始碼無能為力。Plainly 把富文本、HTML、Markdown 三種情境包在一起，保留原始剪貼簿，零設定。
 
 ## 建置
 
@@ -150,13 +143,6 @@ swift test
 ## 依賴
 
 - [swift-markdown](https://github.com/swiftlang/swift-markdown) — Apple 官方 CommonMark 解析器
-
-## Credits
-
-- [Plain Pasta](https://github.com/hisaac/PlainPasta) — pasteboard type 過濾
-- [Maccy](https://github.com/p0deje/Maccy) — `Clipboard.paste()` CGEvent 參考
-- [Clipy](https://github.com/Clipy/Clipy) — `PasteService` 參考
-- yabomish — CLT-only macOS build pipeline 參考
 
 ## License
 
