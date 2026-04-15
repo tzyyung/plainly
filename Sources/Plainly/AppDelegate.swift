@@ -55,8 +55,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         accItem.target = self
         menu.addItem(accItem)
 
+        let autoTitle = "自動化權限：" + (hasAutomation() ? "✅ 已授權" : "⚠️ 未授權")
         let autoItem = NSMenuItem(
-            title: "開啟自動化權限設定…",
+            title: autoTitle,
             action: #selector(openAutomationSettings),
             keyEquivalent: ""
         )
@@ -110,6 +111,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         AXIsProcessTrustedWithOptions(nil)
     }
 
+    /// Check if Plainly is allowed to send Apple events to System Events
+    /// (required because KeySimulator delegates the synthetic ⌘V there).
+    /// Set `askIfNeeded` to `true` to trigger the system consent prompt
+    /// when status is still "undecided".
+    private func hasAutomation(askIfNeeded: Bool = false) -> Bool {
+        let target = NSAppleEventDescriptor(
+            descriptorType: typeApplicationBundleID,
+            data: "com.apple.systemevents".data(using: .utf8)!
+        )!
+        var targetDesc = target.aeDesc!.pointee
+        let status = AEDeterminePermissionToAutomateTarget(
+            &targetDesc,
+            typeWildCard,
+            typeWildCard,
+            askIfNeeded
+        )
+        return status == noErr
+    }
+
     private func promptAccessibilityIfNeeded() {
         guard !hasAccessibility() else { return }
         NSLog("Plainly: Accessibility permission not granted yet")
@@ -141,6 +161,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openAutomationSettings() {
+        // If Plainly is not yet in the Automation list, ask the system to
+        // register the intent and (if undecided) show the consent prompt.
+        if !hasAutomation(askIfNeeded: true) {
+            NSLog("Plainly: automation not granted after prompt attempt")
+        }
         let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!
         NSWorkspace.shared.open(url)
     }
