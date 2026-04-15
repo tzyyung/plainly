@@ -91,17 +91,6 @@ Resources/
 
 單個 `*`、`_`、反引號、URL 都不算。寧可漏判不要誤判。
 
-## 為什麼要透過 NSAppleScript 送 ⌘V
-
-試過的都失敗：
-
-- `CGEvent.post(.cghidEventTap)` — ad-hoc 簽章的 app 被 macOS 14/15 靜默拒絕
-- `CGEvent.post(.cgSessionEventTap)` / `.cgAnnotatedSessionEventTap` — 事件進入系統但前景 app 拒絕處理
-
-最終解：呼叫 NSAppleScript 跑 `tell application "System Events" to keystroke "v" using command down`。System Events 是 Apple bundled helper，有發送 synthetic keystroke 的權限，前景 app 信任它。
-
-代價：需要在 Info.plist 加 `NSAppleEventsUsageDescription`，首次觸發會跳 Automation 授權提示。
-
 ## 為什麼剪貼簿還原用 changeCount 驗證
 
 暫存 → 寫純文字 → 模擬 ⌘V → 200ms 後還原。如果這 200ms 內使用者又複製了新東西，我們不該覆蓋他的新剪貼簿。`restore()` 會檢查 `changeCount` 是否還是我們寫入後的值，不符就放棄還原。
