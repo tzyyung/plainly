@@ -1,6 +1,6 @@
 # Plainly
 
-macOS 選單列小工具。按 `⇧⌘V` 把剪貼簿貼為純文字，**原始剪貼簿內容保留不變**，之後的 `⌘V` 還是貼原本的格式版。
+macOS 選單列小工具。按熱鍵（預設 `⇧⌘V`，可從選單自訂）把剪貼簿貼為純文字，**原始剪貼簿內容保留不變**，之後的 `⌘V` 還是貼原本的格式版。
 
 支援三種來源：
 
@@ -38,8 +38,10 @@ macOS 內建 `⌘⌥⇧V`（貼上並符合樣式）只剝 HTML/RTF，對 Markdo
 1. 啟動 Plainly（選單列會出現 📄 圖示，未授權時為 ⚠️）
 2. 首次啟動會跳視窗引導到「系統設定 → 隱私權與安全性 → 輔助使用」勾選 Plainly
 3. 複製任何內容（富文本、HTML、Markdown）
-4. 按 `⇧⌘V` → 貼出純文字
+4. 按熱鍵（預設 `⇧⌘V`）→ 貼出純文字
 5. 原剪貼簿自動還原，之後的 `⌘V` 照原格式
+
+想換熱鍵（例如輸入法切換是靠 `⇧`、會跟 `⇧⌘V` 打架），從選單點「變更熱鍵…」→ 按一次想要的組合即可，需包含 `⌘` / `⌥` / `⌃` 至少一個。
 
 ## 權限
 
@@ -50,7 +52,7 @@ macOS 規定任何 app 送模擬按鍵都要這個權限。Plainly 用 `CGEvent.
 ## 架構
 
 ```
-HotkeyManager       Carbon RegisterEventHotKey 註冊 ⇧⌘V
+HotkeyManager       Carbon RegisterEventHotKey 註冊熱鍵（預設 ⇧⌘V，可重綁）
     ↓
 PastePipeline       流程控管
     │
@@ -72,10 +74,13 @@ Sources/Plainly/
 ├── main.swift                              啟動入口
 ├── AppDelegate.swift                       選單列 UI、權限引導
 ├── Core/
-│   ├── HotkeyManager.swift                 ⇧⌘V 全域熱鍵
+│   ├── HotkeyManager.swift                 全域熱鍵（Carbon RegisterEventHotKey，可重綁）
+│   ├── HotkeyBinding.swift                 keyCode + 修飾鍵 + UserDefaults 持久化
 │   ├── PastePipeline.swift                 主流程
 │   ├── ClipboardSnapshot.swift             剪貼簿暫存/還原
 │   └── KeySimulator.swift                  模擬 ⌘V
+├── UI/
+│   └── HotkeyRecorderWindow.swift          「變更熱鍵…」錄製視窗
 └── TextProcessing/
     ├── PlainTextifier.swift                入口：依來源分派
     ├── RichTextConverter.swift             HTML / RTF / RTFD 解碼
