@@ -37,8 +37,21 @@ if [ ! -f "$BIN_PATH" ]; then
 fi
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 
-# 7. Ad-hoc codesign with entitlements (required for Accessibility permission to persist)
-codesign -s - \
+# 7. Codesign with a stable identity if available, so TCC grants
+#    (Accessibility / Automation) survive rebuilds. Run ./setup-cert.sh
+#    once to create the self-signed identity. Falls back to ad-hoc if
+#    the cert isn't present.
+SIGN_IDENTITY="Plainly Self-Signed"
+if security find-certificate -c "$SIGN_IDENTITY" >/dev/null 2>&1 && \
+   codesign -s "$SIGN_IDENTITY" --dryrun "$APP_BUNDLE/Contents/MacOS/$APP_NAME" >/dev/null 2>&1; then
+    echo "Signing with stable identity: $SIGN_IDENTITY"
+    SIGN_ARG="$SIGN_IDENTITY"
+else
+    echo "Stable identity not found — falling back to ad-hoc. Run ./setup-cert.sh to fix."
+    SIGN_ARG="-"
+fi
+
+codesign -s "$SIGN_ARG" \
     --entitlements "$SCRIPT_DIR/Resources/Plainly.entitlements" \
     --force \
     --deep \

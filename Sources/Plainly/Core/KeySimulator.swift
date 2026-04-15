@@ -1,38 +1,31 @@
 import AppKit
+import Carbon.HIToolbox
 
-/// Simulates a ⌘V key press on the frontmost application by delegating to
-/// System Events via AppleScript.
+/// Posts a synthetic ⌘V keystroke so the frontmost application pastes
+/// whatever Plainly just put on the clipboard.
 ///
-/// We tried `CGEvent.post` with `.cgAnnotatedSessionEventTap` and
-/// `.cghidEventTap` for an ad-hoc signed app, but on macOS 14/15 the
-/// frontmost application silently ignores events posted by an ad-hoc
-/// process — even with Accessibility permission granted. System Events
-/// (`com.apple.systemevents`) is an Apple-bundled helper that has the
-/// privilege to post synthetic keystrokes on our behalf, and the target
-/// app trusts its events.
-///
-/// Requires:
-/// - `NSAppleEventsUsageDescription` in Info.plist
-/// - One-time user approval of the automation prompt (the first time
-///   Plainly tries to send an Apple event to System Events)
+/// Requires Accessibility permission. A stable signing identity (see
+/// setup-cert.sh) is also required — ad-hoc signed binaries can post
+/// events to the session tap, but macOS 14/15 won't grant them a
+/// persistent Accessibility entitlement, so the grant evaporates on
+/// every rebuild.
 enum KeySimulator {
-    private static let script: NSAppleScript? = {
-        NSAppleScript(source: #"tell application "System Events" to keystroke "v" using command down"#)
-    }()
+    private static let vKeyCode: CGKeyCode = CGKeyCode(kVK_ANSI_V)
 
     static func pressCmdV() {
-        guard let script else {
-            NSLog("Plainly: NSAppleScript construction failed")
-            return
-        }
+        NSLog("Plainly: posting synthetic ⌘V via CGEvent")
+        let source = CGEventSource(stateID: .combinedSessionState)
+        source?.setLocalEventsFilterDuringSuppressionState(
+            [.permitLocalMouseEvents, .permitSystemDefinedEvents],
+            state: .eventSuppressionStateSuppressionInterval
+        )
 
-        NSLog("Plainly: executing System Events keystroke v")
-        var error: NSDictionary?
-        script.executeAndReturnError(&error)
-        if let error {
-            NSLog("Plainly: AppleScript error: \(error)")
-        } else {
-            NSLog("Plainly: AppleScript keystroke dispatched")
-        }
+        let down = CGEvent(keyboardEventSource: source, virtualKey: vKeyCode, keyDown: true)
+        down?.flags = .maskCommand
+        let up = CGEvent(keyboardEventSource: source, virtualKey: vKeyCode, keyDown: false)
+        up?.flags = .maskCommand
+
+        down?.post(tap: .cgAnnotatedSessionEventTap)
+        up?.post(tap: .cgAnnotatedSessionEventTap)
     }
 }
