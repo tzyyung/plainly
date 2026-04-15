@@ -1,32 +1,38 @@
 import AppKit
-import Carbon.HIToolbox
 
-/// Simulates a ⌘V key press on the frontmost application.
+/// Simulates a ⌘V key press on the frontmost application by delegating to
+/// System Events via AppleScript.
 ///
-/// Ported from Maccy's `Clipboard.paste()`:
-/// https://github.com/p0deje/Maccy/blob/master/Maccy/Clipboard.swift
-/// which itself is based on Clipy's PasteService.
+/// We tried `CGEvent.post` with `.cgAnnotatedSessionEventTap` and
+/// `.cghidEventTap` for an ad-hoc signed app, but on macOS 14/15 the
+/// frontmost application silently ignores events posted by an ad-hoc
+/// process — even with Accessibility permission granted. System Events
+/// (`com.apple.systemevents`) is an Apple-bundled helper that has the
+/// privilege to post synthetic keystrokes on our behalf, and the target
+/// app trusts its events.
+///
+/// Requires:
+/// - `NSAppleEventsUsageDescription` in Info.plist
+/// - One-time user approval of the automation prompt (the first time
+///   Plainly tries to send an Apple event to System Events)
 enum KeySimulator {
+    private static let script: NSAppleScript? = {
+        NSAppleScript(source: #"tell application "System Events" to keystroke "v" using command down"#)
+    }()
+
     static func pressCmdV() {
-        // The `0x8` flag below is critical: it marks that a left/right modifier
-        // key has been pressed. Without it, some applications won't receive the
-        // synthetic paste event. See https://github.com/TermiT/Flycut/pull/18.
-        let cmdFlag = CGEventFlags(rawValue: UInt64(CGEventFlags.maskCommand.rawValue) | 0x0000_0008)
-        let vCode = CGKeyCode(kVK_ANSI_V)
+        guard let script else {
+            NSLog("Plainly: NSAppleScript construction failed")
+            return
+        }
 
-        let source = CGEventSource(stateID: .combinedSessionState)
-        // Prevent the user's real key events from leaking through while we
-        // post our synthetic events.
-        source?.setLocalEventsFilterDuringSuppressionState(
-            [.permitLocalMouseEvents, .permitSystemDefinedEvents],
-            state: .eventSuppressionStateSuppressionInterval
-        )
-
-        let keyVDown = CGEvent(keyboardEventSource: source, virtualKey: vCode, keyDown: true)
-        let keyVUp = CGEvent(keyboardEventSource: source, virtualKey: vCode, keyDown: false)
-        keyVDown?.flags = cmdFlag
-        keyVUp?.flags = cmdFlag
-        keyVDown?.post(tap: .cgSessionEventTap)
-        keyVUp?.post(tap: .cgSessionEventTap)
+        NSLog("Plainly: executing System Events keystroke v")
+        var error: NSDictionary?
+        script.executeAndReturnError(&error)
+        if let error {
+            NSLog("Plainly: AppleScript error: \(error)")
+        } else {
+            NSLog("Plainly: AppleScript keystroke dispatched")
+        }
     }
 }

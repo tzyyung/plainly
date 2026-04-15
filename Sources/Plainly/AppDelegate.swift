@@ -44,10 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleHotkey() {
-        // Phase 1 smoke test: just forward a ⌘V to prove the pipeline works.
-        // Phase 2 will replace this with snapshot → plain-text-ify → paste → restore.
         NSLog("Plainly: hotkey triggered")
-        KeySimulator.pressCmdV()
+        PastePipeline.run()
     }
 
     // MARK: - Accessibility
