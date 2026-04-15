@@ -27,7 +27,7 @@ enum PastePipeline {
         }
 
         // 2. Extract a plain-text version.
-        guard let plain = Self.extractPlainText(from: snapshot) else {
+        guard let plain = PlainTextifier.convert(snapshot) else {
             NSLog("Plainly: no text content in clipboard, aborting")
             return
         }
@@ -81,26 +81,4 @@ enum PastePipeline {
         check()
     }
 
-    /// Temporary extractor — Phase 3 will replace with a proper PlainTextifier
-    /// that handles HTML, RTF, and Markdown.
-    ///
-    /// Tries, in order: the system pasteboard's own `.string` convenience
-    /// (which collapses across all items), then any `.string` entry in the
-    /// snapshot, then any non-empty string value under any type.
-    private static func extractPlainText(from snapshot: ClipboardSnapshot) -> String? {
-        if let s = NSPasteboard.general.string(forType: .string), !s.isEmpty {
-            return s
-        }
-        for item in snapshot.items {
-            if let s = item.typeStringMap[.string], !s.isEmpty {
-                return s
-            }
-        }
-        for item in snapshot.items {
-            for (_, s) in item.typeStringMap where !s.isEmpty {
-                return s
-            }
-        }
-        return nil
-    }
 }
