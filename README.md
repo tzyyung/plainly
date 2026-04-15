@@ -31,6 +31,15 @@ macOS 內建 `⌘⌥⇧V`（貼上並符合樣式）只剝 HTML/RTF，對 Markdo
 4. 按 `⇧⌘V` — 第一次會跳「允許 Plainly 控制 System Events」的 Automation 提示，按允許
 5. 貼出純文字；原剪貼簿自動還原，之後的 `⌘V` 照原格式
 
+## 權限
+
+Plainly 需要兩個 macOS 權限，用途不同：
+
+- **隱私權與安全性 → 輔助使用** — Plainly 自己要通過 `AXIsProcessTrusted` 檢查才能註冊全域熱鍵、發送模擬按鍵。
+- **隱私權與安全性 → 自動化 → Plainly → System Events** — Plainly 的 `⌘V` 模擬是透過 AppleScript 委託給 Apple 內建的 System Events.app 幫忙送（原因：ad-hoc 簽章的 app 自己用 `CGEvent.post` 在 macOS 14/15 會被前景 app 靜默忽略）。這算「一個 app 控制另一個 app」，所以受自動化權限管制。
+
+兩個都要給才會動。首次啟動跳「輔助使用」引導，按下 `⇧⌘V` 時跳「自動化」提示。
+
 ## 架構
 
 ```
